@@ -212,8 +212,14 @@ __marimo__/
 # Dataset
 dataset/
 
-# Outputs
+# Agent and user work areas
 outputs/
+.scratch/
+work/
+paper/
+
+# Desktop app data
+alphaphant_app_data
 
 # Desktop app / browser tooling
 node_modules/

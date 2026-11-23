@@ -32,7 +32,14 @@ Change files with your harness's file tools: Edit/Write in Claude Code, `apply_p
 - Preserve existing user changes. Check `git status --short` before editing.
 - Do not commit without explicit permission.
 - Never touch `legacy`.
-- `.scratch/` holds specs, tickets, and private regression tests. It is not a scratchpad. Put throwaway scripts, logs, figures, and data in your session scratchpad or a temporary directory.
+
+## Gitignored Working File Placement
+
+- **Session scratchpad**: self-contained, one-off work: quick tests, logs, temporary figures and data. This is the default.
+- **`.scratch/<effort>/`**: the issue tracker only: `spec.md` or `map.md`, `issues/NN-slug.md`, and `regression/` for private regression tests. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+- **`work/<effort>/`**: a long experiment that spans sessions and needs durable code, data, or checkpoints. Start one only with the user's approval. Give it a descriptive slug and a `README.md` that states the primary purpose first, then the start date, status, and layout. When the effort ends, cut it down to the updated `README.md`, a `report.md`, and the minimum code that reproduces the result.
+- **`paper/`**: the manuscript, revision notes, figures, and figure scripts.
+- **`outputs/`**: the user's own results. Write there only when the user names the target.
 
 ## Python Style
 
