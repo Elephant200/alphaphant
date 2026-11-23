@@ -1,15 +1,14 @@
 # Current Status
 
-Alphaphant is mid-rebuild. Sloppy experimental changes on `optimized` are being transferred to `main` ticket by ticket. Consult the user when documentation and code disagree.
+The Alphaphant algorithm is done and frozen. The user is writing the paper. Consult the user wherever documentation and code disagree.
 
-## Rebuild
+## Method
 
-- Tickets live in `.scratch/alphaphant-rebuild/`; the table in its `README.md` is the source of truth.
-- Done: tickets 01–14. Next: 15 (performance for deployment).
-- Tuning data is `dataset/elephants-alive/benchmark/tuning_final.csv`. It shares no elephant with `benchmark_final.csv`.
-- The method is frozen. Its one benchmark result is `13-frozen-benchmark`: top-1 84.3% (macro 81.8%), MRR 0.881.
-- Ticket 14 ablated the frozen method on the benchmark. The paper tables are in `.scratch/alphaphant-paper-figures/ablations.md`.
-- The current tuning-set checkpoint is `13-retuned` (top-1 87.9%). The comparison point is `optimized-96f6514-tuning-final` (top-1 88.6%). Compare new checkpoints on `tuning_final.csv` only.
+- The frozen algorithm is v1.
+- The v1 benchmark result is `paper/data/v1-benchmark.json`: top-1 84.3% (macro 81.8%), MRR 0.881.
+- The v1 tuning-set result is `paper/data/v1-tuning.json`: top-1 87.9%.
+- The paper's ablation tables are in `paper/figures/ablations.md`.
+- Tuning data is `dataset/elephants-alive/benchmark/tuning_final.csv`. It shares no elephant with `benchmark_final.csv`. Compare new checkpoints on `tuning_final.csv` only.
 - The tear-profile extraction producer slug is `alpha-tear-v1`.
 
 ## Pipeline
