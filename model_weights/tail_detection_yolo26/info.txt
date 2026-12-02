@@ -1,6 +1,0 @@
-Type: YOLO26 Object Detection (Fast)
-Trained On: SAM3 ELPephants (100 w/o tails; 1303 w/ tail)
-Dataset Size: 1403
-Test Set mAP@50: 84.9%
-Optimal Confidence Threshold: 26%
-Weight Location: model_weights/tail_detection_yolo26/weights.pt

@@ -212,6 +212,9 @@ __marimo__/
 # Dataset
 dataset/
 
+# Weights
+model_weights/
+
 # Agent and user work areas
 outputs/
 .scratch/

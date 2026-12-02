@@ -1,6 +1,0 @@
-Type: YOLOv11 Object Detection (Fast)
-Trained On: Hand-Annotated
-Dataset Size: 574
-Test Set mAP@50: 95.5%
-Optimal Confidence Threshold: 67%
-Weight Location: model_weights/face_detection_yolov11/weights.pt
