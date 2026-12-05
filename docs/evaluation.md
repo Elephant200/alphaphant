@@ -1,83 +1,46 @@
 # Retrieval Evaluation
 
-Retrieval evaluation measures complete catalog matchers. It does not depend on one matcher implementation. Each localization, segmentation, and landmark model has its own evaluation beside its training code.
+## Data
 
-## Interface
+The photos show bull elephants in the Elephants Alive database, Greater Kruger Area, South Africa, from 2003 to 2022. Before method development, the dataset was filtered:
 
-- `load_benchmark(path, dataset) -> Benchmark` reads a benchmark file. It returns the sighting ear pairs grouped by known elephant.
-- `evaluate(benchmark, build_matcher, workers=1) -> EvaluationResult` runs the protocol. Each worker process builds its own matcher and runs a share of the queries. The result does not depend on the number of workers.
+1. Keep only photos that show the ear contour without significant occlusion and without an extremely oblique viewpoint.
+2. Keep at most ten sighting ear pairs for each elephant.
+3. Remove the elephants with fewer than three sighting ear pairs.
 
-Only the evaluator sees the known-elephant names. The catalog matcher does not see them.
+After filtering, the dataset has 1,136 sightings of 212 elephants.
 
-For each query, the evaluator gives the catalog matcher:
+## Split
 
-- the query sighting ear pair;
-- the catalog, as sighting ear pairs grouped by candidate key.
+1. Shuffle the elephants with random seed 42.
+2. Sort the elephants from most to fewest sightings. Elephants with equal counts keep their shuffled order.
+3. Assign each elephant in turn to the set that has fewer sightings at that time.
 
-The catalog matcher returns one finite candidate score for each candidate key. It must not add or omit a key. A larger score is a stronger match.
+The tuning set and the benchmark set each have 106 elephants and 568 sightings. All Alphaphant settings were tuned on the tuning set. The benchmark set was evaluated once, after all settings were fixed. All sightings of an elephant are in the same set.
 
-## Benchmark Files
+The ear-segmentation and landmark models train and validate on elephants that are in neither set. The landmark model's test split uses tuning-set ears. No benchmark elephant is in any model split.
 
-`dataset/elephants-alive/benchmark/` is private and gitignored. It contains:
+## Protocol
 
-| File | Content |
-|---|---|
-| `all_approved_sighting_ear_pairs.csv` | All approved sighting ear pairs. |
-| `tuning_final.csv` | The tuning set. |
-| `benchmark_final.csv` | The benchmark set. `uv run eval` uses this file by default. |
+The evaluation is leave-one-sighting-out. For each sighting in the set:
 
-Each file has exactly these columns: `known_elephant_name,sighting_id,left_photo_id,right_photo_id`. Each row is one sighting ear pair. One photo can supply both ears.
+1. Use the sighting as the query.
+2. Match the query against all other sightings in the set, grouped by elephant.
+3. Find the rank of the correct elephant: one plus the number of elephants with a strictly higher candidate score.
 
-The split uses only elephants with three or more approved sightings. Each elephant and all its sightings go into one set. The two sets have equal sighting counts and similar sightings-per-elephant distributions. The sets share no elephant, sighting, or photo. Thus, tuning does not use benchmark elephants.
+The metrics are top-k accuracy for k = 1, 5, 10, and 15, and mean reciprocal rank. Each metric has two averages:
 
-## Validation
+- **Query-weighted (micro):** each query has equal weight.
+- **Identity-weighted (macro, prefix `macro_`):** average over the queries of each elephant, then over the elephants.
 
-`load_benchmark` checks the columns. It checks each row against the Dataset and rejects a repeated sighting. It stops at the first bad row, and the error gives the file and row number.
+The 95% confidence intervals are percentile bootstrap intervals with 100,000 resamples. Each resample draws elephants with replacement and keeps all queries of each drawn elephant.
 
-## Leave-One-Sighting-Out Protocol
+The CurvRank baseline implements the descriptor and ranking stages of the CurvRank v2 Wildbook plugin, with its elephant configuration. It uses the ear contours from Alphaphant's ear preparation.
 
-For each eligible query:
+## Command
 
-1. Use its sighting ear pair as the query.
-2. Remove the query sighting from the catalog. Keep all other sightings in the catalog, including ineligible queries.
-3. Replace each known elephant in the catalog with a candidate key.
-4. Match the query against all matching candidates.
-5. Find the rank of the true known elephant from the candidate scores.
+```bash
+uv run eval [path] [--matcher {alphaphant,curvrank}] [--workers N]
+```
 
-A query is ineligible if no other sighting of its elephant is in the set. Ineligible queries stay in the catalog as distractors.
-
-## Failures
-
-A failure stops evaluation. The error gives the query sighting ID. Evaluation does not return a partial result.
-
-Curation makes sure that each selected photo gives a valid extraction for both ears. Thus, an extraction failure is a curation error, not a retrieval result.
-
-## Ranks and Metrics
-
-The rank of the true known elephant is one plus the number of candidates with a higher score. Candidates with equal scores have the same rank.
-
-Metrics:
-
-- top-1, top-3, top-5, top-10, and top-15 retrieval rate;
-- mean reciprocal rank;
-- eligible query count.
-
-The retrieval rates and the mean reciprocal rank each have two averages:
-
-- The micro average gives each eligible query equal weight.
-- The macro average, with the prefix `macro_`, calculates the metric over the queries of each eligible elephant, then gives each elephant equal weight. Thus, frequently sighted elephants do not dominate it.
-
-The intervals are two-sided 95% percentile bootstrap intervals. The bootstrap uses 100,000 resamples and seed `42`. Each resample selects eligible elephants with replacement and keeps all eligible queries of each selected elephant. A macro average counts an elephant once for each time the resample selects it. To compare two systems, use the same resamples for both.
-
-## Evaluation Result
-
-`EvaluationResult` has three mappings:
-
-- `scores`: true known elephant → query sighting ID → matching candidate → candidate score.
-- `metrics` and `intervals`: calculated from `scores`.
-
-## Entry Point
-
-`uv run eval [path] [--matcher {alphaphant,curvrank}] [--workers N]` builds standard Alphaphant, or the CurvRank v2 baseline with `--matcher curvrank`, and evaluates `benchmark_final.csv` or the given file. By default, it uses one worker for each CPU core. It prints the metrics and intervals.
-
-Related decisions: [ADR 0005](adr/0005-separate-retrieval-evaluation-from-implementation.md), [ADR 0007](adr/0007-pin-evaluation-by-git-commit.md), [ADR 0008](adr/0008-use-permanent-opaque-photo-identity.md), [ADR 0010](adr/0010-cache-reusable-processing-through-composition.md).
+`path` is a CSV file with the columns `known_elephant_name,sighting_id,left_photo_id,right_photo_id`. Each row is one sighting ear pair. The default is the private benchmark set.

@@ -7,13 +7,10 @@ Alphaphant matches one sighting ear pair against a known-elephant catalog and re
 ## Start Here
 
 - Current state: read [docs/status.md](docs/status.md).
-- Algorithm flow: read [docs/pipeline.md](docs/pipeline.md).
-- Evaluation, splits, failures, or metrics: read [docs/evaluation.md](docs/evaluation.md).
-- Module placement, coordinates, caching, or photo identity: read [docs/architecture.md](docs/architecture.md).
+- Algorithm, parameters, module placement, or caching: read [docs/pipeline.md](docs/pipeline.md).
+- Data, splits, protocol, or metrics: read [docs/evaluation.md](docs/evaluation.md).
 - Terms, or before editing docs and docstrings: read [docs/context.md](docs/context.md).
-- Future application work: read [docs/reference/application.md](docs/reference/application.md).
-- Later research: read [docs/future.md](docs/future.md).
-- Surprising decisions: read [docs/adr/](docs/adr/).
+- Later research or application work: read [docs/future.md](docs/future.md).
 
 ## Commands
 

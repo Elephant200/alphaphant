@@ -1,98 +1,84 @@
 # Alphaphant Pipeline
 
-This document defines the current research algorithm. [architecture.md](architecture.md) defines the domain, storage, and cache boundaries.
+Alphaphant takes a query sighting ear pair and a catalog of known elephants, each with one or more reference sighting ear pairs. It returns one candidate score for each known elephant. A reviewer inspects the candidates in descending order of score and makes the identity decision. [context.md](context.md) defines the terms.
 
-## Input and Output
+Query ears and reference ears go through stages 1 and 2 in the same way.
 
-The input is a sighting ear pair: one left-ear photo and one right-ear photo from the same sighting. One photo can supply both ears.
+## 1. Ear Preparation
 
-`Alphaphant.match` returns one finite candidate score for each candidate. The candidate score is the mean of the candidate's left score and right score.
+1. SAM 3 segments every ear in the photo. It returns a mask and a box for each ear.
+2. A YOLO26-n keypoint model finds two landmarks on each ear: the upper end and the lower end of the outer edge.
+3. Move each landmark to the nearest point on the mask boundary. The results are the two contour anchors.
+4. The contour anchors divide the boundary into two paths. Each path encloses an area with the chord between the anchors. The path with the larger area is the ear contour. Order it from the upper anchor to the lower anchor.
+5. Infer the side of each ear. If the midpoint of the anchors is to the left of the center of the contour's bounding box, the ear is a left ear. Otherwise, it is a right ear.
+6. For each declared side, select the largest ear with that inferred side. If no ear has that side, analysis fails.
 
-`Alphaphant.analyze` returns the data that matching uses: an immutable `AnalyzedSightingEarPair`. It contains the sighting ID and the left and right `AnalyzedEar` values. Each `AnalyzedEar` contains one signed `TearProfile` for each alpha scale, its source photo, its anatomical side, and its raster box.
+## 2. Tear-Profile Extraction
 
-A candidate ranking is the list of candidate scores in descending order. Alphaphant does not make an identity decision. It does not add evidence to the catalog.
+For each ear:
 
-## Automated Preprocessing
+1. Calculate the ear radius `R = sqrt(2 * area / π)`. The area is the region between the ear contour and the anchor chord.
+2. Resample the ear contour to 1024 points at equal arc-length spacing.
+3. Open the contour morphologically with radius `0.02 R`. The opening removes small outward protrusions.
+4. Make polar rays from the midpoint of the two landmarks. The angle `θ` is 0° toward the upper landmark, 90° into the ear, and 180° toward the lower landmark. The frame is mirrored for right ears, so one angle has the same anatomical position on both sides.
 
-Query ears and reference ears go through the same steps:
+Then, for each alpha scale `α` in {0.2, 1.0, 5.0}:
 
-1. **Photo retrieval and decoding:** Read the original encoded bytes from the photo store. Decode them to a BGR image.
-2. **Ear localization and ear segmentation:** Find the ears. Make a mask and a box for each ear.
-3. **Ear landmark detection:** Find the upper landmark and the lower landmark of each ear.
-4. **Ear-contour preparation:** Extract the boundary from the mask. Move each landmark to the nearest boundary vertex. The results are the contour anchors. The contour anchors divide the boundary into two paths. Select the ear-flap path: the path that encloses the larger area with the chord between the contour anchors. This path is the ear contour. Then calculate the contour geometry.
-5. **Declared-side resolution:** Select the prepared ear for each declared side. Resolve both sides before extraction starts.
-6. **Tear-profile extraction:** For each alpha scale, the extractor builds an alpha shape and makes one one-dimensional tear profile. Alphaphant then attaches the source data and the original sighting ID.
+5. Build the alpha shape of the opened contour. Triangulate the contour points, points on the anchor chord, and a grid of interior points (Delaunay). Keep the triangles with circumradius less than `α R`, and merge them.
+6. At each of 720 uniform angles from 0° to 180°, find the outermost point where the ray crosses the alpha-shape boundary. Follow the inward normal of the alpha shape from that point to the ear contour.
+7. The depth is the signed distance along the normal, divided by `R`. A positive depth is a tear. A negative depth is a protrusion that the opening removed.
+8. Smooth the depths with a Gaussian filter (σ = 2 bins). Set the depths outside the measured interval, 5° to 175°, to zero.
 
-The pipeline treats the declared side as correct. If the pipeline cannot make a valid ear for that side, analysis fails with an error. Research uses the selected ear pair.
+The result is one tear profile `d_α(θ)` for each alpha scale. At alpha scale 0.2, the tear profile shows each tear in detail. At alpha scale 5.0, the alpha shape is close to the convex hull, so the tear profile also shows the broad indentations of the ear.
 
-The pipeline detects landmarks and prepares the contour for each segmented ear. It determines every ear's side. For each declared side, it selects the largest prepared ear with that inferred side. Each photo supplies at most one left ear and one right ear.
+## 3. Tear Matching
 
-SAM3 does ear localization and segmentation. A YOLO keypoint model does ear landmark detection. To replace a model, use the semantic inference interfaces in [architecture.md](architecture.md).
+Tear matching compares one query ear with one reference ear of the same side and gives the ear similarity.
 
-## Tear-Profile Extraction
+**Channels.** For each alpha scale, clip the depths at zero: `h_α = max(d_α, 0)`. Make two channels:
 
-The extractor makes one tear profile for each configured alpha scale. Each alpha scale is a fraction of the ear radius. The default configuration has three alpha scales: 0.2, 1.0, and 5.0.
+- depth channel `D_α = sqrt(h_α)`;
+- gradient channel `G_α = ssqrt(dh_α/dθ)`, where `ssqrt(z) = sign(z) * sqrt(|z|)`. The gradient is calculated inside the measured interval only.
 
-The extractor makes the shared geometry one time for each ear:
+The square root reduces the weight of large tears, so small tears can also match. Resample each channel to 240 angles from 0° to 180°. Each ear has six channels.
 
-1. Resample the prepared contour to equal arc-length spacing. The extractor measures the depths to this resampled contour.
-2. Calculate the ear radius from the cleaned ear area.
-3. Open the resampled contour morphologically. Cut the opened contour between the contour anchors with the ear-flap rule of preparation.
-4. Make one polar ray for each angle in the measured interval, 5° to 175°. Start each ray at the midpoint of the landmarks. The ray at 0° points to the upper landmark, the ray at 90° points into the ear flap, and the ray at 180° points to the lower landmark.
+**Alignment.** Transform all query channels with one stretch `λ` about 90° and one shift `δ`. The alignment discards values that move outside 0° to 180°. Angles with no source value are zero. Multiply the aligned query gradient channels by `λ^(-1/2)`, so that they stay the compressed gradient of the aligned depth.
 
-The polar frame uses the landmarks. The contour anchors only mark the ends of the ear contour.
+**Weighted Jaccard similarity.** Compare an aligned query channel `x` with a reference channel `y`:
 
-The extractor then does these steps for each alpha scale:
+```
+J_w(x, y) = Σ w(θ) (|x| + |y| - |x - y|) / Σ w(θ) (|x| + |y| + |x - y|)
+w(θ)      = exp(-0.5 ((θ - 120°) / 35°)²)
+```
 
-5. Build the alpha shape of the opened contour.
-6. Find the intersection of each ray with the alpha-shape boundary that is farthest from the ray origin. This point is the crossing.
-7. Turn the alpha-shape edge that each ray crosses by 90°, into the alpha shape. The result is the inward normal at the crossing.
-8. Measure the signed distance from each crossing to the resampled contour, along the normal. Use the contour intersection that is nearest to the crossing.
-9. Divide each distance by the ear radius. The result is the depth.
-10. Smooth the depths along the angles.
+`J_w` is from 0 to 1. Values of opposite sign share nothing. The angle weight emphasizes the lower part of the ear, because the upper half is usually folded back. When the denominator is zero, `J_w` is zero.
 
-The tear profile contains the depths at 720 uniform angles from 0° to 180°, both ends included. The tear profile also contains its measured interval. These depths are zero:
+**Ear similarity.** For each alignment:
 
-- the depths outside the measured interval;
-- the depths of rays that do not cross the alpha shape.
+```
+Ψ_D = mean over α of J_w(aligned D_q,α, D_r,α)
+Ψ_G = mean over α of J_w(aligned G_q,α, G_r,α)
+s_λ,δ = P(λ, δ) * ((1 - β) Ψ_D + β Ψ_G),   β = 0.5
+P(λ, δ) = exp(-(|ln λ| / 0.32)⁴ - (|δ| / 28.8°)⁴)
+```
 
-## Tear-Profile Matching
+The ear similarity `s(q, r)` is the largest `s_λ,δ` on a grid of 17 stretches from 1/1.2 to 1.2 (uniform in `ln λ`) and 49 shifts from -18° to 18°. It is from 0 to 1. Only the query moves, so `s(q, r)` and `s(r, q)` can differ.
 
-Alphaphant calculates the ear similarity between a query ear and each reference ear for each side, left and right.
+## 4. Candidate Score
 
-Every compared ear has one tear profile for each alpha scale. All compared tear profiles must have the same length.
+For candidate `c`, with left reference ears `c_L` and right reference ears `c_R`:
 
-The comparator calculates the ear similarity in these steps:
+```
+S_L(c) = LME_τ({ s(q_L, r) : r in c_L })
+S_R(c) = LME_τ({ s(q_R, r) : r in c_R })
+S(c)   = (S_L(c) + S_R(c)) / 2
+LME_τ(x_1..x_N) = τ ln((1/N) Σ exp(x_i / τ)),   τ = 0.05
+```
 
-1. **Depth channels.** Set negative depths to zero, take the square root, and resample each tear profile to the comparison grid.
-2. **Gradient channels.** Set negative depths to zero. Calculate the gradient per sample inside the measured interval, with one-sided differences at its ends. Take the square root of each magnitude and keep its sign. Resample to the comparison grid. The gradient channel is zero outside the measured interval.
-3. **Alignment.** Apply each configured stretch and shift to all of the query's channels. All channels share one stretch and one shift. The default stretches are `1.2 ** (k / 8)` for `k = -8…8`, uniform in `ln t` from 1/1.2 to 1.2. The default shifts are the whole bins from -24 to 24. A stretch by `t` divides the gradient by `t`, and the square root turns this into a division by `t ** 0.5`. Thus, multiply each aligned query gradient channel by `t ** -0.5`.
-4. **Weighted real-valued Jaccard.** For each channel, compare the aligned query channel `q` with the reference channel `r`:
-   - Bin `i` has the angle weight `w_i = exp(-0.5 * ((θ_i - 120°) / 35°) ** 2)`, where `θ_i` is the `i`-th angle of the comparison grid. The angle weight applies after alignment, so it stays at the same angles.
-   - The code uses the L1 form `(|q| + |r| - |q - r|) / (|q| + |r| + |q - r|)`, with the weighted L1 norm `|x| = sum(w_i * abs(x_i))`. For nonnegative channels, this equals `sum(w * min(q, r)) / sum(w * max(q, r))`.
-   - A bin where `q` and `r` have opposite signs adds nothing to the numerator, and adds both magnitudes to the denominator.
-   - When the denominator is zero, the weighted real-valued Jaccard is zero.
-5. **Alignment score.** Calculate the mean weighted real-valued Jaccard across the alpha scales, once for the depth channels and once for the gradient channels. Add the two channel means, each multiplied by its channel weight. The default channel weights are 0.5 and 0.5. Multiply the sum by the shift penalty `exp(-(|b / 240| / 0.16) ** 4)` and the stretch penalty `exp(-(|ln t| / 0.32) ** 4)`, where `b` is the shift in bins and `t` is the stretch. The shift penalty costs about 14% at a shift of 24 bins. The stretch penalty costs about 10% at a stretch of 1/1.2 or 1.2.
-6. **Best alignment.** Select the highest alignment score and its alignment. This score is the ear similarity.
+The log-mean-exp lies between the mean and the maximum. A better match with any reference raises it. It equals `max - τ ln(N / k_eff)`, where `k_eff` is about the number of references that match as well as the best one. Thus, each wrong reference lowers the side score. A maximum would favor impostors with many references, because each reference gives the impostor one more chance of a high ear similarity.
 
-When the highest alignment score is at or below 1e-12, the comparator sets the ear similarity to zero. A zero ear similarity has no useful alignment. Thus, the comparator reports stretch 1 and shift 0.
+## Code
 
-## Catalog Matching
+Stage 1 is in `preparation/`, with the model adapters in `inference/`. Stages 2 to 4 are in `matching/alphaphant/`: `extraction.py`, `similarity.py`, and `matcher.py`. `composition.py` builds Alphaphant and the CurvRank baseline.
 
-The matcher compares the query with known elephants. The catalog groups tear profiles by known elephant and ear side.
-
-The matcher first analyzes the query and the references. Then, for each known elephant, the matcher:
-
-1. gets the left score from the comparator. The comparator calculates the ear similarity of the query left ear and each left reference ear of the candidate. The left score is the log-mean-exp of these `n` ear similarities `s`: `τ * (logsumexp(s / τ) - log n)`, with the temperature `τ = 0.05`;
-2. gets the right score in the same way;
-3. calculates the candidate score as the mean of the left score and the right score.
-
-The log-mean-exp is a smooth maximum. When `k` of the `n` references match about equally well and the others score far lower, the left score is about the best ear similarity minus `τ * log(n / k)`. Thus, a candidate scores its best match, minus a small cost when its other sightings do not agree.
-
-The left score and the right score each use all the candidate's reference sightings on that side. The two sides can draw on different catalog sightings. [ADR 0011](adr/0011-score-each-side-by-log-mean-exp.md) gives the reasons for the log-mean-exp.
-
-Each sighting must have both ears. If the matcher cannot analyze a reference sighting, `match` raises `MatchingError`.
-
-## Caching
-
-The cache stores model outputs and the final tear profiles of each ear. [architecture.md](architecture.md) defines cache keys, records, and producer slugs.
+The JSON cache stores the SAM 3 output, the landmarks, and the tear profiles. Each producer has a slug that names every setting that changes its output. When you change a producer's output, change its slug.

@@ -14,7 +14,7 @@ Alphaphant uses AI models to find the contour of the ear and compares this conto
 
 ## Results
 
-We evaluate Alphaphant on a held-out benchmark from the Elephants Alive database, achieving 84.3% top-1 and 95.1% top-10 accuracy, compared to 76.6% and 91.5% for CurvRank, respectively, where both methods use the same contours (top-1 difference 7.7 percentage points, 95% CI 3.5-12.2). Alphaphant does not require training on individual elephants, so new elephants can be added to the catalog without retraining. Because tear profiles intuitively look like a flattened, one-dimensional version of the ear contour, researchers can see which tears match and thus contribute to the similarity score.
+We evaluate Alphaphant on a held-out benchmark of 568 high-quality sightings of 106 bulls from the Elephants Alive database, achieving 84.5% top-1 and 95.1% top-10 accuracy, compared to 76.9% and 91.9% for our CurvRank implementation, respectively, where both methods use the same contours (top-1 difference 7.6 percentage points, 95% CI 3.5-11.9). Alphaphant does not require training on individual elephants, so new elephants can be added to the catalog without retraining. Because tear profiles intuitively look like a flattened, one-dimensional version of the ear contour, researchers can see which tears match and thus contribute to the similarity score.
 
 ## Development
 
@@ -36,5 +36,6 @@ Run the standard retrieval evaluation with `uv run eval`. Pass a manifest path t
 
 - [Pipeline](docs/pipeline.md)
 - [Evaluation](docs/evaluation.md)
-- [Architecture](docs/architecture.md)
+- [Glossary](docs/context.md)
+- [Future research](docs/future.md)
 - [Current status](docs/status.md)
