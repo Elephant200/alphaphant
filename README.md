@@ -1,8 +1,8 @@
-# Alphaphant: Automated Re-Identification of African Savanna Elephants Using Ear Tears
+# Alphaphant: Automated Identification of African Savanna Elephants From Ear Tear Patterns
 
 ![African Elephant](https://africageographic.com/wp-content/uploads/2020/01/Guest-Dr.jpg)
 
-Reliable identification of individual elephants is fundamental for elephant conservation. However, manual re-identification requires substantial time and experience because elephants lack distinctive markings such as stripes or spots. We present Alphaphant, an automated system for elephant re-identification that ranks elephant candidates using tear patterns along the ear margin.
+Reliable identification of individual elephants is fundamental for elephant conservation. However, manual identification requires substantial time and experience because elephants lack distinctive markings such as stripes or spots. We present Alphaphant, an automated system for elephant identification that ranks elephant candidates using tear patterns along the ear margin.
 
 ## How It Works
 
