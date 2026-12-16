@@ -16,7 +16,7 @@ After filtering, the dataset has 1,136 sightings of 212 elephants.
 2. Sort the elephants from most to fewest sightings. Elephants with equal counts keep their shuffled order.
 3. Assign each elephant in turn to the set that has fewer sightings at that time.
 
-The tuning set and the benchmark set each have 106 elephants and 568 sightings. All Alphaphant settings were tuned on the tuning set. The benchmark set was evaluated once, after all settings were fixed. All sightings of an elephant are in the same set.
+After the split, repeated sightings of the same encounter were removed from both sets, and then the elephants with fewer than three sightings. The tuning set has 106 elephants and 564 sightings. The benchmark set has 103 elephants and 555 sightings. All Alphaphant settings were tuned on the tuning set. The benchmark set was evaluated only after all settings were fixed. All sightings of an elephant are in the same set.
 
 The ear-segmentation and landmark models train and validate on elephants that are in neither set. The landmark model's test split uses tuning-set ears. No benchmark elephant is in any model split.
 

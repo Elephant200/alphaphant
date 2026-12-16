@@ -46,5 +46,5 @@ _Avoid_: Probability, confidence
 
 **Identity decision**: A reviewer's decision about which elephant a sighting shows. Alphaphant ranks the candidates. The reviewer makes the decision.
 
-**Tuning set**, **benchmark set**: The 106 elephants used to tune the settings, and the 106 held-out elephants used for the final evaluation.
+**Tuning set**, **benchmark set**: The 106 elephants used to tune the settings, and the 103 held-out elephants used for the final evaluation.
 _Avoid_: Validation set, training set, test set
