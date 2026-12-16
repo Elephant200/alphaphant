@@ -10,7 +10,7 @@ Reliable identification of individual elephants is fundamental for elephant cons
 
 **Overview of the Alphaphant pipeline.** A schematic of the Alphaphant pipeline, from ear preparation using AI models (a-c) to alpha shapes (d) and tear profiles (e) to matching (f), aggregation, and ranking (g).
 
-Alphaphant uses AI models to find the contour of the ear and compares this contour with alpha shapes, which approximate the ear without tears, to construct a tear profile that shows the location and size of each tear. It then computes a similarity score with a weighted Jaccard similarity between tear profiles, which are first aligned to account for variations such as differences in viewpoint. Finally, it aggregates ear similarities with a smooth maximum to produce one score per elephant.
+Alphaphant uses AI models to find the contour of the ear: [SAM 3](https://arxiv.org/abs/2511.16719) segments the ear, and a [fine-tuned YOLO26n-pose model](https://huggingface.co/Elephant200/alphaphant-anchor-model-weights) finds the two points where the ear attaches to the head. Alphaphant compares this contour with alpha shapes, which approximate the ear without tears, to construct a tear profile that shows the location and size of each tear. It then computes a similarity score with a weighted Jaccard similarity between tear profiles, which are first aligned to account for variations such as differences in viewpoint. Finally, it aggregates ear similarities with a smooth maximum to produce one score per elephant.
 
 ## Results
 
